@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>WGAN-GP Art Studio</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 40px 20px;
+      background: #f4f1ea;
+      color: #2c2a29;
+      margin: 0;
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 36px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(44, 42, 41, 0.08);
+    }
+    h2 {
+      margin-top: 0;
+      color: #3d4035;
+      text-align: center;
+    }
+    p.subtitle {
+      text-align: center;
+      color: #6b665f;
+      margin-bottom: 30px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: #faf8f5;
+      border: 1px solid #e5dfd5;
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card h3 {
+      margin-top: 0;
+      font-size: 16px;
+      color: #4a4e3d;
+    }
+    .card p {
+      font-size: 13px;
+      color: #6b665f;
+      line-height: 1.4;
+    }
+    input[type="file"] {
+      font-size: 13px;
+      margin-bottom: 14px;
+      width: 100%;
+    }
+    button {
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #5c6b50;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      width: 100%;
+      transition: background 0.2s;
+    }
+    button:hover:not(:disabled) {
+      background: #47543d;
+    }
+    button.secondary {
+      background: #8c6239;
+    }
+    button.secondary:hover:not(:disabled) {
+      background: #704d2c;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #result {
+      margin-top: 30px;
+      text-align: center;
+      display: none;
+      border-top: 1px solid #e5dfd5;
+      padding-top: 24px;
+    }
+    img {
+      max-width: 100%;
+      width: 420px;
+      border-radius: 8px;
+      border: 1px solid #dcd5c9;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>WGAN-GP Art Studio</h2>
+    <p class="subtitle">Generate original WikiArt-style paintings or blend your photos into latent space.</p>
+    
+    <div class="grid">
+      <!-- 1. Generate Random Art -->
+      <div class="card">
+        <div>
+          <h3>1. Pure Latent Generation</h3>
+          <p>Sample a random latent vector (z) to synthesize a brand-new painting directly from the 40-epoch generator.</p>
+        </div>
+        <button id="genBtn" class="secondary">Generate New Art</button>
+      </div>
+
+      <!-- 2. Transform Uploaded Photo -->
+      <div class="card">
+        <div>
+          <h3>2. Photo Style Blending</h3>
+          <p>Project your uploaded image into latent space and blend it with the generator's painterly textures.</p>
+        </div>
+        <form id="uploadForm">
+          <input type="file" id="photoInput" accept="image/*" required />
+          <button type="submit" id="transBtn">Transform Photo</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="result">
+      <h3 id="resultTitle">Generated Artwork</h3>
+      <img id="artOutput" src="" alt="Generated Art"/>
+    </div>
+  </div>
+
+  <script>
+    const genBtn = document.getElementById('genBtn');
+    const transBtn = document.getElementById('transBtn');
+    const resultDiv = document.getElementById('result');
+    const resultTitle = document.getElementById('resultTitle');
+    const artOutput = document.getElementById('artOutput');
+
+    function setLoading(isLoading, activeBtn, loadingText, defaultText) {
+      genBtn.disabled = isLoading;
+      transBtn.disabled = isLoading;
+      if (activeBtn) activeBtn.textContent = isLoading ? loadingText : defaultText;
+    }
+
+    // 1. Generate Random Art
+    genBtn.addEventListener('click', async () => {
+      setLoading(true, genBtn, 'Generating...', 'Generate New Art');
+      try {
+        const res = await fetch('/api/generate', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          resultTitle.textContent = 'Synthesized WikiArt Painting';
+          artOutput.src = data.artUrl;
+          resultDiv.style.display = 'block';
+        } else {
+          alert('Error: ' + (data.error || 'Generation failed.'));
+        }
+      } catch (err) {
+        alert('Server connection error.');
+      } finally {
+        setLoading(false, genBtn, 'Generating...', 'Generate New Art');
+      }
+    });
+
+    // 2. Transform Photo
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById('photoInput');
+      const formData = new FormData();
+      formData.append('photo', fileInput.files[0]);
+
+      setLoading(true, transBtn, 'Blending Style...', 'Transform Photo');
+      try {
+        const res = await fetch('/api/transform', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+          resultTitle.textContent = 'Blended Latent Artwork';
+          artOutput.src = data.artUrl;
+          resultDiv.style.display = 'block';
+        } else {
+          alert('Error: ' + (data.error || 'Transformation failed.'));
+        }
+      } catch (err) {
+        alert('Server connection error.');
+      } finally {
+        setLoading(false, transBtn, 'Blending Style...', 'Transform Photo');
+      }
+    });
+  </script>
+</body>
+</html>
